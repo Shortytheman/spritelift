@@ -32,6 +32,7 @@ class Options:
 	var base_name: String = ""
 	## OBJECTS: find sprites by outline (Full). GRID: even cols x rows cells.
 	var split: Split = Split.OBJECTS if Edition.FULL else Split.GRID
+	## Grid size; 0 (either one) = detect it from the image.
 	var cols: int = 4
 	var rows: int = 1
 	## Treat each row as one animation and export a SpriteFrames resource (Full).
@@ -40,6 +41,8 @@ class Options:
 	var animation_names: PackedStringArray = PackedStringArray()
 	var fps: float = 8.0
 	var loop: bool = true
+	## Animations only (Full): pack all frames into one <base>_atlas.png instead of one PNG each.
+	var atlas: bool = false
 	## Frame alignment for animations (Full).
 	var align: AlignMode = AlignMode.BASE_OUTLINE
 	## Transparent margin around every cut-out, in pixels.
@@ -82,6 +85,13 @@ static func run(opts: Options) -> Dictionary:
 
 	var rows_of_boxes: Array[Array] = []
 	if opts.split == Split.GRID:
+		if opts.cols <= 0 or opts.rows <= 0:
+			var found := Objects.detect_grid(keyed)
+			opts.cols = found.x if opts.cols <= 0 else opts.cols
+			opts.rows = found.y if opts.rows <= 0 else opts.rows
+			if found == Vector2i.ONE:
+				report["warnings"].append("No even grid found, so the sheet was kept whole. Set columns x rows by hand.")
+		report["grid"] = Vector2i(opts.cols, opts.rows)
 		var cells := Objects.grid_cells(keyed.get_size(), opts.cols, opts.rows)
 		for r in opts.rows:
 			rows_of_boxes.append(cells.slice(r * opts.cols, (r + 1) * opts.cols))
@@ -99,21 +109,37 @@ static func run(opts: Options) -> Dictionary:
 		if single_rows * 2 >= rows_of_boxes.size():
 			report["warnings"].append("Most rows have only one sprite: the frames probably touch. Use an even grid (--grid <cols>x<rows>).")
 
+	# Full cuts a grid by object (pieces crossing a line stay whole); Lite cuts straight, softly.
+	var smart: Array[Image] = []
+	if opts.split == Split.GRID and outline != null:
+		smart.assign(outline.call("smart_cells", keyed, opts.cols, opts.rows))
 	var align: Script = _full_script("align.gd") if opts.animate else null
 	var animations: Array[Dictionary] = []
 	var index := 0
 	for r in rows_of_boxes.size():
 		var frames: Array[Image] = []
-		for box: Rect2i in rows_of_boxes[r]:
-			var piece := Objects.cut(keyed, box, opts.padding)
-			if opts.split == Split.GRID:
-				if outline != null:
-					piece = outline.call("drop_edge_fragments", piece)
-				piece = _trim_or_keep(piece)
+		for i in rows_of_boxes[r].size():
+			var box: Rect2i = rows_of_boxes[r][i]
+			var piece: Image
+			if opts.split != Split.GRID:
+				piece = Objects.cut(keyed, box, opts.padding)
+			else:
+				if not smart.is_empty():
+					piece = smart[r * opts.cols + i]
+				else:
+					piece = Objects.feather_cut_edges(Objects.cut(keyed, box, 0))
+				piece = _pad(_trim_or_keep(piece), opts.padding)
 			frames.append(piece)
 		if align != null:
 			frames.assign(align.call("align_frames", frames, int(opts.align)))
 		var anim_name := opts.animation_names[r] if r < opts.animation_names.size() else "anim_%d" % (r + 1)
+		if opts.animate and opts.atlas:
+			var sized: Array[Image] = []
+			for fr in frames:
+				sized.append(_limit_size(fr, opts.max_size))
+			animations.append({"name": anim_name, "frames": sized})
+			report["animations"][anim_name] = sized.size()
+			continue
 		var paths: Array[String] = []
 		for f in frames.size():
 			var frame := _limit_size(frames[f], opts.max_size)
@@ -129,7 +155,12 @@ static func run(opts: Options) -> Dictionary:
 
 	if opts.animate and not animations.is_empty():
 		var tres := opts.output_dir.path_join(base + "_frames.tres")
-		_full_script("sprite_frames.gd").call("write_sprite_frames", tres, animations, opts.fps, opts.loop)
+		if opts.atlas:
+			var atlas_path := opts.output_dir.path_join(base + "_atlas.png")
+			_full_script("sprite_frames.gd").call("write_atlas_sprite_frames", tres, atlas_path, animations, opts.fps, opts.loop)
+			report["files"].append(atlas_path)
+		else:
+			_full_script("sprite_frames.gd").call("write_sprite_frames", tres, animations, opts.fps, opts.loop)
 		report["sprite_frames"] = tres
 		report["files"].append(tres)
 	if opts.review_image and not report["files"].is_empty():
@@ -141,6 +172,18 @@ static func run(opts: Options) -> Dictionary:
 
 static func _abs(path: String) -> String:
 	return ProjectSettings.globalize_path(path) if path.begins_with("res://") or path.begins_with("user://") else path
+
+
+static func _pad(img: Image, padding: int) -> Image:
+	if padding <= 0:
+		return img
+	var out := Image.create(img.get_width() + padding * 2, img.get_height() + padding * 2, false, Image.FORMAT_RGBA8)
+	var src := img
+	if src.get_format() != Image.FORMAT_RGBA8:
+		src = img.duplicate() as Image
+		src.convert(Image.FORMAT_RGBA8)
+	out.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(padding, padding))
+	return out
 
 
 static func _trim_or_keep(img: Image) -> Image:

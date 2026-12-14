@@ -3,6 +3,11 @@ extends ScrollContainer
 ## Spritelift editor dock: pick an image, choose how to split it, press Run.
 
 const Pipeline := preload("../core/pipeline.gd")
+const Key := preload("../core/key.gd")
+const Objects := preload("../core/objects.gd")
+## Dock values are remembered per project under this section of the editor's project metadata.
+const SETTINGS := "spritelift"
+const IMAGE_EXTENSIONS: Array[String] = ["png", "jpg", "jpeg", "webp"]
 
 var _source: LineEdit
 var _output: LineEdit
@@ -10,6 +15,7 @@ var _split: OptionButton
 var _cols: SpinBox
 var _rows: SpinBox
 var _animate: CheckBox
+var _atlas: CheckBox
 var _names: LineEdit
 var _fps: SpinBox
 var _align: OptionButton
@@ -45,12 +51,22 @@ func _ready() -> void:
 	grid.add_child(Label.new())
 	(grid.get_child(1) as Label).text = "x"
 	grid.add_child(_rows)
+	var detect := Button.new()
+	detect.text = "Detect"
+	detect.tooltip_text = "Find the grid size from the image"
+	detect.pressed.connect(_detect_grid)
+	grid.add_child(detect)
 	_labeled("Columns x rows", grid)
 
 	_animate = CheckBox.new()
 	_animate.text = "Rows are animations (SpriteFrames)"
 	_box.add_child(_animate)
 	_full_only.append(_animate)
+	_atlas = CheckBox.new()
+	_atlas.text = "Pack frames into one atlas image"
+	_atlas.tooltip_text = "One <name>_atlas.png instead of a PNG per frame"
+	_box.add_child(_atlas)
+	_full_only.append(_atlas)
 	_names = LineEdit.new()
 	_names.placeholder_text = "idle, walk, attack"
 	_full_only.append(_labeled("Animation names", _names))
@@ -94,6 +110,12 @@ func _ready() -> void:
 	_preview.tooltip_text = "Every result on a checkerboard (the _review.png file)"
 	_preview.visible = false
 	_box.add_child(_preview)
+
+	_source.tooltip_text = "Drag an image here from the FileSystem dock"
+	_source.set_drag_forwarding(Callable(), _can_drop_file.bind(true), _drop_file.bind(_source, true))
+	_output.tooltip_text = "Drag a folder here from the FileSystem dock"
+	_output.set_drag_forwarding(Callable(), _can_drop_file.bind(false), _drop_file.bind(_output, false))
+	_load_settings()
 	_update_grid_visibility()
 
 
@@ -105,6 +127,7 @@ func _run() -> void:
 	opts.cols = int(_cols.value)
 	opts.rows = int(_rows.value)
 	opts.animate = _animate.button_pressed
+	opts.atlas = _atlas.button_pressed
 	var names := PackedStringArray()
 	for n in _names.text.split(",", false):
 		names.append(n.strip_edges())
@@ -115,6 +138,7 @@ func _run() -> void:
 	if opts.source.is_empty() or opts.output_dir.is_empty():
 		_log.text = "Pick a source image and an output folder."
 		return
+	_save_settings()
 	_log.text = "Working…"
 	var report := Pipeline.run(opts)
 	var lines := PackedStringArray()
@@ -129,6 +153,9 @@ func _run() -> void:
 	if not report["sprite_frames"].is_empty():
 		lines.append("SpriteFrames: " + report["sprite_frames"])
 	_log.text = "\n".join(lines)
+	if report.has("grid"):
+		_cols.value = report["grid"].x
+		_rows.value = report["grid"].y
 
 	_preview.visible = false
 	if report.has("review"):
@@ -149,6 +176,73 @@ func _run() -> void:
 func _scroll_to_preview() -> void:
 	await get_tree().process_frame
 	ensure_control_visible(_preview)
+
+
+
+func _detect_grid() -> void:
+	var path := _source.text.strip_edges()
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path) if path.begins_with("res://") else path)
+	if img == null or img.is_empty():
+		_log.text = "[color=orange]Pick a source image first.[/color]"
+		return
+	var found := Objects.detect_grid(Key.remove_background(img))
+	_cols.value = found.x
+	_rows.value = found.y
+	_log.text = "Detected grid: [b]%d x %d[/b]" % [found.x, found.y] if found != Vector2i.ONE \
+		else "[color=orange]No even grid found.[/color] Set columns x rows by hand."
+
+
+func _first_drop(data: Variant, want_file: bool) -> String:
+	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("files"):
+		return ""
+	for p: String in data["files"]:
+		if want_file and p.get_extension().to_lower() in IMAGE_EXTENSIONS:
+			return p
+		if not want_file and p.ends_with("/"):
+			return p.trim_suffix("/") if p != "res://" else p
+	return ""
+
+
+func _can_drop_file(_at: Vector2, data: Variant, want_file: bool) -> bool:
+	return not _first_drop(data, want_file).is_empty()
+
+
+func _drop_file(_at: Vector2, data: Variant, edit: LineEdit, want_file: bool) -> void:
+	edit.text = _first_drop(data, want_file)
+
+
+func _save_settings() -> void:
+	var s := EditorInterface.get_editor_settings()
+	s.set_project_metadata(SETTINGS, "source", _source.text)
+	s.set_project_metadata(SETTINGS, "output", _output.text)
+	s.set_project_metadata(SETTINGS, "split", _split.get_selected_id())
+	s.set_project_metadata(SETTINGS, "grid", Vector2i(int(_cols.value), int(_rows.value)))
+	s.set_project_metadata(SETTINGS, "animate", _animate.button_pressed)
+	s.set_project_metadata(SETTINGS, "atlas", _atlas.button_pressed)
+	s.set_project_metadata(SETTINGS, "names", _names.text)
+	s.set_project_metadata(SETTINGS, "fps", _fps.value)
+	s.set_project_metadata(SETTINGS, "align", _align.get_selected_id())
+	s.set_project_metadata(SETTINGS, "padding", _padding.value)
+
+
+func _load_settings() -> void:
+	var s := EditorInterface.get_editor_settings()
+	_source.text = s.get_project_metadata(SETTINGS, "source", _source.text)
+	_output.text = s.get_project_metadata(SETTINGS, "output", _output.text)
+	var split_index := _split.get_item_index(s.get_project_metadata(SETTINGS, "split", _split.get_selected_id()))
+	if split_index >= 0:
+		_split.select(split_index)
+	var grid: Vector2i = s.get_project_metadata(SETTINGS, "grid", Vector2i(int(_cols.value), int(_rows.value)))
+	_cols.value = grid.x
+	_rows.value = grid.y
+	_animate.button_pressed = s.get_project_metadata(SETTINGS, "animate", _animate.button_pressed)
+	_atlas.button_pressed = s.get_project_metadata(SETTINGS, "atlas", _atlas.button_pressed)
+	_names.text = s.get_project_metadata(SETTINGS, "names", _names.text)
+	_fps.value = s.get_project_metadata(SETTINGS, "fps", _fps.value)
+	var align_index := _align.get_item_index(s.get_project_metadata(SETTINGS, "align", _align.get_selected_id()))
+	if align_index >= 0:
+		_align.select(align_index)
+	_padding.value = s.get_project_metadata(SETTINGS, "padding", _padding.value)
 
 
 func _pick_source() -> void:

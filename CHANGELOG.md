@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+- **Grid auto-detect** (Lite and Full): the **Detect** button in the dock, or `--grid auto`, finds columns x rows from the empty lines between frames, also when a glow or beam crosses one line. Found the right grid on all 12 real test sheets.
+- **Smart grid cut** (Full): a beam, spark or smoke puff that crosses a grid line stays whole with the frame it belongs to, instead of being sliced off or leaking into the neighbour. Pieces shared by two frames are cut softly.
+- **Soft straight cuts** (Lite): where a cut goes through an effect, it fades out over 8 px instead of a hard edge.
+- **Atlas export** (Full): `--atlas` or **Pack frames into one atlas image** writes one `<name>_atlas.png` and a SpriteFrames of AtlasTextures, instead of a PNG per frame.
+- **Batch mode** (Full): `--in` can be a folder; every image in it gets its own output folder. 12 real sheets (192 frames) take about a minute.
+- Drag an image or folder from the FileSystem dock onto the dock fields.
+- The dock remembers its settings per project.
+- Anti-jitter: frames whose effect reaches below the base no longer get pulled sideways.
+
 ## 0.1.0 (unreleased)
 - Soft background removal with spill-based unmixing (magenta/green/blue keys) and least-opacity unmixing for other backgrounds; magenta fringe cleanup.
 - Outline-based sprite finding with reading order; even-grid split with neighbour-sliver removal.

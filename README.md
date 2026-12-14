@@ -10,7 +10,7 @@ removes that background inside the Godot editor and cuts the sheet into separate
 - **Soft background removal that keeps smoke and glows.** Grey smoke stays grey and see-through,
   glows keep their hue, and edges lose the pink or green halo. Works with magenta, green and blue
   backgrounds, plus plain white, grey or dark ones.
-- **Even-grid cutting:** columns × rows, one PNG per sprite.
+- **Even-grid cutting:** columns × rows, one PNG per sprite. **Detect** finds the grid size for you.
 - **Review sheet and preview** of every result in the dock.
 
 Tested on Godot 4.7. Editor only: nothing is added to your exported game.
@@ -23,7 +23,8 @@ Tested on Godot 4.7. Editor only: nothing is added to your exported game.
 ## Use
 1. **Source image:** your sheet (PNG, JPG or WebP; the `…` button browses anywhere on disk).
 2. **Output folder:** for example `res://art/sprites`.
-3. **Columns x rows:** how the sheet is laid out, for example 4 × 4.
+3. **Columns x rows:** how the sheet is laid out, for example 4 × 4. Press **Detect** to fill it in.
+   You can also drag the image and the folder in from the FileSystem dock; the dock remembers them.
 4. Press **Run**. The PNGs and a `_review.png` contact sheet are written, and a preview shows in the dock.
 
 ## Tips for prompting image generators
@@ -36,8 +37,10 @@ The Full edition adds what turns a sheet into a game-ready animation:
 - **Anti-jitter alignment:** AI generators draw every frame a few pixels off. Full lines each frame up on
   the sprite's base (feet, platform), ignoring smoke and attack effects, so animations stand still.
 - **SpriteFrames export:** one animation per row, ready for `AnimatedSprite2D`.
+- **Smart grid cut:** beams and sparks that cross a grid line stay whole with their own frame.
 - **Finding sprites by outline** (uneven spacing is fine) and **removing slivers** of neighbouring frames.
-- **Command line** for batch jobs and build scripts.
+- **Atlas export:** one packed PNG per sheet.
+- **Command line with batch mode:** a whole folder of sheets in one go.
 
 Spritelift Full is coming to itch.io.
 

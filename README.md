@@ -48,5 +48,9 @@ Spritelift Full is coming to itch.io.
 - Faint specks of JPG noise can stay at very low opacity. Export PNG from the generator if you can.
 - Faint edges of green sprites on a magenta background lose a little green.
 
+## More free tools for Godot 4
+- [Tilewright](https://github.com/Shortytheman/tilewright): make any texture tile seamlessly
+- [Themewright](https://github.com/Shortytheman/themewright): turn UI art into StyleBoxTextures with automatic 9-slice margins
+
 ## License
 MIT, see `LICENSE.txt`. The example GIF shows AI-generated tower art from the author's own game.

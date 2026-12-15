@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## Unreleased
+- README: link to the Full version on itch.io; licence file is now `LICENSE`.
+
+## 0.2.0 (December 2026)
 - **Grid auto-detect** (Lite and Full): the **Detect** button in the dock, or `--grid auto`, finds columns x rows from the empty lines between frames, also when a glow or beam crosses one line. Found the right grid on all 12 real test sheets.
 - **Smart grid cut** (Full): a beam, spark or smoke puff that crosses a grid line stays whole with the frame it belongs to, instead of being sliced off or leaking into the neighbour. Pieces shared by two frames are cut softly.
 - **Soft straight cuts** (Lite): where a cut goes through an effect, it fades out over 8 px instead of a hard edge.

@@ -42,7 +42,7 @@ The Full edition adds what turns a sheet into a game-ready animation:
 - **Atlas export:** one packed PNG per sheet.
 - **Command line with batch mode:** a whole folder of sheets in one go.
 
-Spritelift Full is coming to itch.io.
+**Get Spritelift Full on itch.io:** https://shortytheman.itch.io/spritelift. All three tools are also sold together as a bundle, linked from that page.
 
 ## Known limits
 - Faint specks of JPG noise can stay at very low opacity. Export PNG from the generator if you can.
@@ -53,4 +53,4 @@ Spritelift Full is coming to itch.io.
 - [Themewright](https://github.com/Shortytheman/themewright): turn UI art into StyleBoxTextures with automatic 9-slice margins
 
 ## License
-MIT, see `LICENSE.txt`. The example GIF shows AI-generated tower art from the author's own game.
+MIT, see the `LICENSE` file. The example GIF shows AI-generated tower art from the author's own game.

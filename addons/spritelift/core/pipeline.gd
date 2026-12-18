@@ -92,6 +92,7 @@ static func run(opts: Options) -> Dictionary:
 			if found == Vector2i.ONE:
 				report["warnings"].append("No even grid found, so the sheet was kept whole. Set columns x rows by hand.")
 		report["grid"] = Vector2i(opts.cols, opts.rows)
+		keyed = Objects.dissolve_clipped_edges(keyed, opts.cols, opts.rows)
 		var cells := Objects.grid_cells(keyed.get_size(), opts.cols, opts.rows)
 		for r in opts.rows:
 			rows_of_boxes.append(cells.slice(r * opts.cols, (r + 1) * opts.cols))
